@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Donation Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>Donation Tracker</h1>
+        <nav>
+            <button onclick="showSection('home')">Home</button>
+            <button onclick="showSection('add')">Add Donation</button>
+            <button onclick="showSection('list')">List Donations</button>
+            <button onclick="showSection('total')">Total Donated</button>
+            <button onclick="showSection('search')">Search Donations</button>
+        </nav>
+    </header>
+
+    <div id="home" class="section active">
+        <h2>Welcome to the Donation Tracker</h2>
+        <img src="https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=1170&q=80" alt="People donating to charity" class="intro-image">
+        <p>This site helps you track donations for your favorite causes. Easily add, list, and search donations from generous donors. Whether it's for education, health, or community support, every contribution counts.</p>
+    </div>
+
+    <div id="add" class="section">
+        <h2>Add a Donation</h2>
+        <form id="add-form">
+            <label>Donor Name:</label>
+            <input type="text" name="donor" required>
+
+            <label>Donation Amount:</label>
+            <input type="number" name="amount" step="0.01" placeholder="₹0.00" required>
+
+            <label>Message (optional):</label>
+            <textarea name="message"></textarea>
+
+            <button type="submit">Add Donation</button>
+        </form>
+    </div>
+
+    <div id="list" class="section">
+        <h2>All Donations</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Donor</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Message</th>
+                </tr>
+            </thead>
+            <tbody id="donations-body"></tbody>
+        </table>
+    </div>
+
+    <div id="total" class="section">
+        <h2>Total Amount Donated</h2>
+        <p id="total-display">Total: ₹0.00</p>
+    </div>
+
+    <div id="search" class="section">
+        <h2>Search Donations by Donor</h2>
+        <form id="search-form">
+            <label>Donor Name:</label>
+            <input type="text" id="search-donor" required>
+            <button type="submit">Search</button>
+        </form>
+        <div id="search-results"></div>
+    </div>
+
+    <script>
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            if (sectionId === 'list') loadDonations();
+            if (sectionId === 'total') updateTotal();
+        }
+
+        async function loadDonations() {
+            const res = await fetch('/get_donations');
+            const donations = await res.json();
+            const tbody = document.getElementById('donations-body');
+            tbody.innerHTML = '';
+            donations.forEach(d => {
+                const row = `<tr>
+                    <td>${d.Donor}</td>
+                    <td>₹${d.Amount.toFixed(2)}</td>
+                    <td>${d.Date}</td>
+                    <td>${d.Message || ''}</td>
+                </tr>`;
+                tbody.innerHTML += row;
+            });
+        }
+
+        async function updateTotal() {
+            const res = await fetch('/get_donations');
+            const donations = await res.json();
+            const total = donations.reduce((sum, d) => sum + d.Amount, 0);
+            document.getElementById('total-display').textContent = `Total: ₹${total.toFixed(2)}`;
+        }
+
+        document.getElementById('add-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            await fetch('/add_donation', { method: 'POST', body: formData });
+            alert('Donation added successfully!');
+            e.target.reset();
+            showSection('home');
+        });
+
+        document.getElementById('search-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('search-donor').value.toLowerCase();
+            const res = await fetch('/get_donations');
+            const donations = await res.json();
+            const results = donations.filter(d => d.Donor.toLowerCase() === name);
+            const div = document.getElementById('search-results');
+            if (results.length > 0) {
+                let html = `<h3>Donations by ${results[0].Donor}</h3><table><tr><th>Donor</th><th>Amount</th><th>Date</th><th>Message</th></tr>`;
+                results.forEach(d => {
+                    html += `<tr><td>${d.Donor}</td><td>₹${d.Amount.toFixed(2)}</td><td>${d.Date}</td><td>${d.Message}</td></tr>`;
+                });
+                html += '</table>';
+                div.innerHTML = html;
+            } else {
+                div.innerHTML = '<p>No donations found for this donor.</p>';
+            }
+        });
+
+        showSection('home');
+    </script>
+</body>
+</html>
